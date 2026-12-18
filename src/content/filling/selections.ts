@@ -46,7 +46,8 @@ export async function fillSelections(
       item.status = "unknown";
       item.reason = "Resposta não cadastrada ou pergunta não reconhecida.";
     } else if (resolution.fingerprint !== descriptor.fingerprint) {
-      item.reason = "Opções ou pergunta alteradas. Preencha novamente.";
+      item.reason =
+        "As opções mudaram. Clique em Preencher página novamente para preencher o campo dependente.";
     } else if (
       selfDeclaration(labels) &&
       !resolution.ruleId?.startsWith("application-") &&

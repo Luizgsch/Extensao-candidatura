@@ -17,7 +17,22 @@ export function pandapeLabel(element: Element): string | undefined {
     Travel: "Disponibilidade para viajar",
     ChangeResidence: "Disponibilidade para mudar de domicílio",
   };
-  return Object.hasOwn(labels, element.id) ? labels[element.id] : undefined;
+  const patterns: [RegExp, string][] = [
+    [/^Experiences_.+__Company$/, "Empresa"],
+    [/^Experiences_.+__Job$/, "Cargo"],
+    [/^Experiences_.+__Salary$/, "Salário em R$"],
+    [/^Experiences_.+__CurrentlyWorking$/, "Trabalho aqui atualmente"],
+    [/^Studies_.+__Center$/, "Instituição"],
+    [/^IdCategory1_/, "Área"],
+    [/^IdCategory2_/, "Especialização"],
+    [/^IdManagerialLevel_/, "Nível hierárquico"],
+    [/^IdLocation1_/, "País"],
+    [/^IdLocation2_/, "Estado"],
+    [/^IdLocation3_/, "Cidade"],
+  ];
+  return Object.hasOwn(labels, element.id)
+    ? labels[element.id]
+    : patterns.find(([pattern]) => pattern.test(element.id))?.[1];
 }
 import { learnedFingerprint } from "./learned-target";
 import { normalizeText } from "../../core/normalization";
@@ -144,7 +159,8 @@ export function recordContext(element: HTMLElement): RuleField["record"] {
     if (anchors.length > 1) return undefined;
     if (
       anchors.length === 1 &&
-      (parent.matches('fieldset,section,[role="group"],[role="dialog"]') ||
+      (Boolean(pandapeLabel(element)) ||
+        parent.matches('fieldset,section,[role="group"],[role="dialog"]') ||
         /experiencia|work experience|employment history|formacao|education|certific|curso/.test(
           section,
         ))
