@@ -257,6 +257,8 @@ export function selectionOptions(field: SelectionField) {
 }
 export function selectionDescriptor(field: SelectionField): RuleField {
   const record = recordContext(field.root);
+  const options = selectionOptions(field);
+  const large = options.length > 1000;
   return {
     fieldId: field.id,
     ...(record ? { record } : {}),
@@ -279,9 +281,11 @@ export function selectionDescriptor(field: SelectionField): RuleField {
       field.members.map((m) => m.id),
       field.kind === "combobox"
         ? field.root.getAttribute("aria-controls")
-        : selectionOptions(field),
+        : large
+          ? options.length
+          : options,
     ]),
-    options: selectionOptions(field),
+    ...(large ? {} : { options }),
   };
 }
 export function personalSelectionKey(

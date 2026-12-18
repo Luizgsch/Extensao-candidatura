@@ -137,9 +137,9 @@ export async function actOnActiveTab(
           error: "Campo alterado ou sugestão expirada. Preencha novamente.",
         };
       const all = await send({ type: "PLAN_RULE_FIELDS" });
-      if (!Array.isArray(all) || !all.every(isRuleField))
+      if (!Array.isArray(all) || all.length > 1000)
         return { ok: false, error: "Plano atualizado inválido." };
-      const resolution = resolve(plan.field, all);
+      const resolution = resolve(plan.field, all.filter(isRuleField));
       if (
         resolution.ruleId !== plan.ruleId ||
         resolution.decision === "skip" ||
@@ -160,8 +160,7 @@ export async function actOnActiveTab(
         (key) => typeof key === "string" && personalKeys.includes(key),
       ) ||
       !Array.isArray(questions) ||
-      questions.length > 1000 ||
-      !questions.every(isRuleField)
+      questions.length > 1000
     )
       return {
         ok: false,
@@ -173,7 +172,10 @@ export async function actOnActiveTab(
         .filter((key) => Object.hasOwn(state.candidate, key))
         .map((key) => [key, state.candidate[key]]),
     );
-    const resolutions = questions.map((field) => resolve(field, questions));
+    const validQuestions = questions.filter(isRuleField);
+    const resolutions = validQuestions.map((field) =>
+      resolve(field, validQuestions),
+    );
     const result = await send({
       type: "FILL_PERSONAL_FIELDS",
       candidate,
