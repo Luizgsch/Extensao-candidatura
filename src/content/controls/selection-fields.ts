@@ -172,13 +172,15 @@ export function selectionFields(): SelectionField[] {
       }
     }
     members.forEach((member) => seen.add(member));
-    const question = questionFor(
-      node,
-      members,
-      ["radio", "checkbox-group", "aria-radio"].includes(kind),
-    );
+    const question =
+      pandapeLabel(node) ??
+      questionFor(
+        node,
+        members,
+        ["radio", "checkbox-group", "aria-radio"].includes(kind),
+      );
     if (
-      !(pandapeLabel(node) || question) ||
+      !question ||
       (foreignContext(node) && !recordContext(node)) ||
       isBlockedSignals({
         label: question,
@@ -194,7 +196,7 @@ export function selectionFields(): SelectionField[] {
       root: node,
       members,
       kind,
-      question: pandapeLabel(node) ?? question.slice(0, 2000),
+      question: question.slice(0, 2000),
     });
   }
   return result;

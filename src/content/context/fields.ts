@@ -134,10 +134,20 @@ export function recordContext(element: HTMLElement): RuleField["record"] {
     )
   )
     return undefined;
+  if (pandapeLabel(element) && /^Experiences_.+__/.test(element.id)) {
+    const company = document.getElementById(
+      element.id.replace(/__[^_]+$/, "__Company"),
+    );
+    if (company instanceof HTMLInputElement)
+      return {
+        kind: "experience",
+        identity: company.value.trim().slice(0, 300),
+      };
+  }
   let parent = element.parentElement;
   for (
     let depth = 0;
-    parent && depth < 6 && !["BODY", "HTML", "FORM"].includes(parent.tagName);
+    parent && depth < 12 && !["BODY", "HTML", "FORM"].includes(parent.tagName);
     depth++, parent = parent.parentElement
   ) {
     const anchors = [

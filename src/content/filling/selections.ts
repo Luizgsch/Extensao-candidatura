@@ -36,7 +36,13 @@ export async function fillSelections(
     if (resolution?.ruleId || resolution?.selectionValues) report.recognized++;
     if (resolution?.ruleName) item.ruleName = resolution.ruleName;
     if (resolution) item.score = resolution.score;
-    const labels = field.question + " " + field.members.map(labelFor).join(" ");
+    const labels =
+      field.question +
+      " " +
+      field.members
+        .filter((member) => !(member instanceof HTMLSelectElement))
+        .map(labelFor)
+        .join(" ");
     const manual = manualReason(labels);
     if (descriptor.mappingFingerprint?.section)
       item.section = descriptor.mappingFingerprint.section.slice(0, 180);

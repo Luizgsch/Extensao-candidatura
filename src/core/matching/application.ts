@@ -135,7 +135,9 @@ function recordAnswers(
   record: NonNullable<RuleField["record"]>,
   state: AppState,
 ): Record<string, AnswerValue> | undefined {
-  const identity = normalizeText(record.identity);
+  const identity = normalizeText(
+    record.identity.replace(/,\s*alocad[oa]\s+(?:na|no|em)\s+.+$/i, ""),
+  );
   if (!identity) return undefined;
   const text = (value: string): AnswerValue => ({
     type: "single-choice",
