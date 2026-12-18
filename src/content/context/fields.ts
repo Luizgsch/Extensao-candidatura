@@ -1,3 +1,23 @@
+export function pandapeLabel(element: Element): string | undefined {
+  if (!location.hostname.endsWith(".pandape.infojobs.com.br")) return undefined;
+  const labels: Record<string, string> = {
+    Children: "Tem filhos",
+    MaritalStatus: "Estado civil",
+    Nationality: "Nacionalidade",
+    Sex: "Sexo",
+    AddressNumber: "Número do endereço",
+    Summary: "Resumo profissional",
+    Job: "Título profissional",
+    PreferredJob: "Posto desejado",
+    SalaryMin: "Pretensão salarial mínima",
+    SalaryMax: "Pretensão salarial máxima",
+    WorkingHour: "Jornada desejada",
+    ContractWorkTypes: "Tipo de contrato desejado",
+    Travel: "Disponibilidade para viajar",
+    ChangeResidence: "Disponibilidade para mudar de domicílio",
+  };
+  return Object.hasOwn(labels, element.id) ? labels[element.id] : undefined;
+}
 import { learnedFingerprint } from "./learned-target";
 import { normalizeText } from "../../core/normalization";
 import {
@@ -58,7 +78,7 @@ export function signals(element: NativeTextControl): PersonalSignals {
   )
     label = "Primeiro nome";
   return {
-    label: label.slice(0, 2000),
+    label: pandapeLabel(element) ?? label.slice(0, 2000),
     autocomplete: element.autocomplete,
     name: element.name,
     id: element.id,

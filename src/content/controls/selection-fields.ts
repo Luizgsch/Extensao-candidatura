@@ -1,3 +1,4 @@
+import { pandapeLabel } from "../context/fields";
 import { learnedFingerprint } from "../context/learned-target";
 import { isVisible } from "./visibility";
 import {
@@ -177,7 +178,7 @@ export function selectionFields(): SelectionField[] {
       ["radio", "checkbox-group", "aria-radio"].includes(kind),
     );
     if (
-      !question ||
+      !(pandapeLabel(node) || question) ||
       (foreignContext(node) && !recordContext(node)) ||
       isBlockedSignals({
         label: question,
@@ -193,7 +194,7 @@ export function selectionFields(): SelectionField[] {
       root: node,
       members,
       kind,
-      question: question.slice(0, 2000),
+      question: pandapeLabel(node) ?? question.slice(0, 2000),
     });
   }
   return result;
