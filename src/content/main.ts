@@ -1,3 +1,4 @@
+import { preparePandape } from "./context/pandape";
 import { vacancyContext } from "./context/vacancy";
 import { startTeaching } from "./teaching/picker";
 import {
@@ -55,6 +56,24 @@ if (!window.__candidaturasBridgeInstalled) {
       if (message.type === "INSPECT_PAGE") {
         sendResponse(inspectPage(document));
         return false;
+      }
+      if (message.type === "PREPARE_PANDAPE") {
+        const raw =
+          "organizations" in message ? message.organizations : undefined;
+        if (
+          !Array.isArray(raw) ||
+          !raw.every((item) => typeof item === "string" && item.length <= 300)
+        )
+          return false;
+        queue = queue
+          .then(async () => {
+            await preparePandape(raw);
+            sendResponse(true);
+          })
+          .catch(() => {
+            sendResponse(false);
+          });
+        return true;
       }
       if (message.type === "PLAN_PERSONAL_FIELDS") {
         sendResponse(planPersonalFields());

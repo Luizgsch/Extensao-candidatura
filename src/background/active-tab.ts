@@ -89,6 +89,7 @@ export async function actOnActiveTab(
     const context = await send({ type: "GET_VACANCY_CONTEXT" });
     const raw = context as { title?: unknown; text?: unknown } | undefined;
     const vacancy = {
+      pandape: url.hostname.endsWith(".pandape.infojobs.com.br"),
       title:
         typeof raw?.title === "string" ? raw.title.slice(0, 200) : undefined,
       text: typeof raw?.text === "string" ? raw.text.slice(0, 200) : undefined,
@@ -151,6 +152,20 @@ export async function actOnActiveTab(
             "Regra alterada, desativada ou ambígua. Preencha novamente antes de inserir.",
         };
       return send({ type: "APPLY_SUGGESTION", suggestionId, resolution });
+    }
+    if (url.hostname.endsWith(".pandape.infojobs.com.br")) {
+      const profile = state.profiles.find(
+        (item) => item.id === scope.profileId,
+      );
+      const records = state.experiences.filter(
+        (item) => !profile || profile.experienceIds.includes(item.id),
+      );
+      await send({
+        type: "PREPARE_PANDAPE",
+        organizations: records
+          .map((item) => item.organization.trim())
+          .filter((name) => name && name.length <= 300),
+      });
     }
     const keys = await send({ type: "PLAN_PERSONAL_FIELDS" }),
       questions = await send({ type: "PLAN_RULE_FIELDS" });

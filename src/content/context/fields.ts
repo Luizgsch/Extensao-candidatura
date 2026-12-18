@@ -21,6 +21,8 @@ export function pandapeLabel(element: Element): string | undefined {
     [/^Experiences_.+__Company$/, "Empresa"],
     [/^Experiences_.+__Job$/, "Cargo"],
     [/^Experiences_.+__Salary$/, "Salário em R$"],
+    [/^Experiences_.+__BeginDate$/, "Data início"],
+    [/^Experiences_.+__EndDate$/, "Data conclusão"],
     [/^Experiences_.+__CurrentlyWorking$/, "Trabalho aqui atualmente"],
     [/^Studies_.+__Center$/, "Instituição"],
     [/^IdCategory1_/, "Área"],

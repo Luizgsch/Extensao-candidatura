@@ -273,7 +273,11 @@ function recordAnswers(
 export function resolveApplication(
   field: RuleField,
   state: AppState,
-  vacancy?: { title?: string | undefined; text?: string | undefined },
+  vacancy?: {
+    title?: string | undefined;
+    text?: string | undefined;
+    pandape?: boolean;
+  },
 ): RuleResolution | undefined {
   const question = normalizeText(
     field.question.replace(/^\s*\d+[.):-]\s*/, ""),
@@ -497,7 +501,8 @@ export function resolveApplication(
   );
   const explicitConvention =
     partialDate &&
-    field.controlType === "date" &&
+    (field.controlType === "date" ||
+      (field.controlType === "text" && vacancy?.pandape === true)) &&
     /^(inicio|data inicio|data de inicio|start date|data conclusao|data de conclusao|data final|fim|end date|previsao de conclusao|previsao de formatura|expected graduation)$/.test(
       question,
     );
@@ -507,7 +512,10 @@ export function resolveApplication(
     const day = start
       ? "01"
       : String(new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate());
-    value = year + "-" + month + "-" + day;
+    value =
+      field.controlType === "date"
+        ? year + "-" + month + "-" + day
+        : day + "/" + month + "/" + year;
   }
   if (
     key === "birthDate" &&
@@ -537,7 +545,8 @@ export function resolveApplication(
     value = undefined;
 
   const suggestion =
-    explicitConvention || (partialDate && field.controlType === "text");
+    (explicitConvention && !vacancy?.pandape) ||
+    (partialDate && !explicitConvention && field.controlType === "text");
 
   return {
     ...base,
