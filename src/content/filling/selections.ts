@@ -1,6 +1,9 @@
+import { findOption } from "../../core/matching/options";
 import { manualReason, selfDeclaration } from "../../core/matching/manual";
 import {
   selectionFields,
+  selectionOptions,
+  pandapeDependent,
   selectionDescriptor,
   labelFor,
 } from "../controls/selection-fields";
@@ -74,6 +77,26 @@ export async function fillSelections(
             (resolution.selectionValues?.join(", ") || "não identificada")
           : resolution.reason;
     } else {
+      if (
+        pandapeDependent(field) &&
+        resolution.ruleId?.startsWith("application-")
+      ) {
+        const values = resolution.selectionValues;
+        const deadline = performance.now() + 1800;
+        while (
+          field.root.isConnected &&
+          performance.now() < deadline &&
+          (field.root.matches(":disabled") ||
+            !findOption(values, selectionOptions(field), synonyms))
+        )
+          await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      if (selectionDescriptor(field).fingerprint !== resolution.fingerprint) {
+        item.reason = "O campo mudou durante o carregamento.";
+        report.review++;
+        report.items.push(item);
+        continue;
+      }
       const result = await writeSelection(
         field,
         resolution.selectionValues,

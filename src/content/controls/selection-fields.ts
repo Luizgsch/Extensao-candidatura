@@ -217,7 +217,10 @@ export function selectionOptions(field: SelectionField) {
   if (field.root instanceof HTMLSelectElement)
     return [...field.root.options].map((option, index) => ({
       id: String(index),
-      label: option.label,
+      label:
+        /^IdLocation3_/.test(field.root.id) && pandapeLabel(field.root)
+          ? option.label.replace(/\s+-\s+[A-Z]{2}$/, "")
+          : option.label,
       value: option.value,
       disabled:
         option.disabled ||
@@ -281,11 +284,13 @@ export function selectionDescriptor(field: SelectionField): RuleField {
       field.root.id,
       field.root.getAttribute("name"),
       field.members.map((m) => m.id),
-      field.kind === "combobox"
-        ? field.root.getAttribute("aria-controls")
-        : large
-          ? options.length
-          : options,
+      pandapeDependent(field)
+        ? null
+        : field.kind === "combobox"
+          ? field.root.getAttribute("aria-controls")
+          : large
+            ? options.length
+            : options,
     ]),
     ...(large ? {} : { options }),
   };
@@ -300,4 +305,12 @@ export function personalSelectionKey(
     id: "",
     placeholder: "",
   }).key;
+}
+
+export function pandapeDependent(field: SelectionField): boolean {
+  return (
+    field.root instanceof HTMLSelectElement &&
+    Boolean(pandapeLabel(field.root)) &&
+    /^Id(?:Category2|Location[23])_/.test(field.root.id)
+  );
 }
