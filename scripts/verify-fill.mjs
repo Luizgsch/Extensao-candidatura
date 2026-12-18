@@ -205,7 +205,7 @@ try {
       <label for="cpf">CPF</label><input id="cpf">
       <label for="privacy">Aceite a Política de Privacidade</label><input id="privacy" type="checkbox">
       <label for="cnh">Categoria da CNH</label>
-      <select id="cnh"><option value="">Selecione</option><option value="ab">A/B</option></select>
+      <select id="cnh"><option value="unspecified">Não Especificado</option><option value="ab">A/B</option></select>
       <label for="contract">Tipo de contrato desejado</label>
       <select id="contract"><option value="">Selecione</option><option>CLT</option><option>PJ</option></select>
       <fieldset><legend>Experiência profissional</legend>

@@ -1,3 +1,4 @@
+import { normalizeText } from "../../core/normalization";
 import type { SelectionField } from "./selection-fields";
 import { selectionOptions, controlledList } from "./selection-fields";
 import { isVisible } from "./visibility";
@@ -59,6 +60,9 @@ function snapshot(field: SelectionField): string {
 function placeholder(text: string) {
   return (
     !text.trim() ||
+    /^(nao especificad[oa]|not specified|unspecified)$/.test(
+      normalizeText(text),
+    ) ||
     /^(selecione|selecionar|select|choose|escolha|nenhum|none)(\b|$)/i.test(
       text.trim(),
     )
@@ -170,11 +174,17 @@ export async function writeSelection(
       }
       const options = selectionOptions(field),
         ids = findOption(values, options, synonyms);
-      const oldOptions = options.filter((option) =>
-        placeholder(oldText)
-          ? placeholder(option.label) || option.value === ""
-          : option.label === oldText || option.value === oldText,
-      );
+      const exactOldOptions = oldText.trim()
+        ? options.filter(
+            (option) => option.label === oldText || option.value === oldText,
+          )
+        : [];
+      const oldOptions =
+        exactOldOptions.length || !placeholder(oldText)
+          ? exactOldOptions
+          : options.filter(
+              (option) => placeholder(option.label) || option.value === "",
+            );
       if (ids?.length !== 1 || oldOptions.length !== 1) {
         close(field);
         return {
