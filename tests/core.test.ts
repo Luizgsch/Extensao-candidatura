@@ -691,7 +691,7 @@ test("perfil de candidatura distingue salário júnior, limites e revisão", () 
     vacancy,
   );
   assert.equal(response?.value, "2500");
-  assert.equal(response?.decision, "suggest");
+  assert.equal(response?.decision, "fill");
   assert.equal(
     resolveApplication(
       { ...field, question: "Pretensão salarial mínima" },
@@ -719,7 +719,7 @@ test("perfil de candidatura distingue salário júnior, limites e revisão", () 
   assert.equal(
     resolveApplication({ ...field, question: "CPF do candidato" }, state)
       ?.decision,
-    "skip",
+    undefined,
   );
   assert.equal(
     resolveApplication(

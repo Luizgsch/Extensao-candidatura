@@ -5,6 +5,7 @@ export function pandapeLabel(element: Element): string | undefined {
     MaritalStatus: "Estado civil",
     Nationality: "Nacionalidade",
     Sex: "Sexo",
+    CPF: "CPF",
     AddressNumber: "Número do endereço",
     Summary: "Resumo profissional",
     Job: "Título profissional",

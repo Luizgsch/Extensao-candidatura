@@ -3,7 +3,7 @@ import { normalizeText } from "../normalization";
 export function manualReason(label: string): string | undefined {
   const q = normalizeText(label);
   if (
-    /\b(cpf|rg|ctps|pis|pasep|passaporte|passport|orgao emissor|orgao expedidor|numero (da |de )?(cnh|documento)|validade (da |de )cnh)\b/.test(
+    /\b(rg|ctps|pis|pasep|passaporte|passport|orgao emissor|orgao expedidor|numero (da |de )?(cnh|documento)|validade (da |de )cnh)\b/.test(
       q,
     )
   )

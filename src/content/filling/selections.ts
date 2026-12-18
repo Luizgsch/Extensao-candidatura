@@ -49,6 +49,7 @@ export async function fillSelections(
       item.reason = "Opções ou pergunta alteradas. Preencha novamente.";
     } else if (
       selfDeclaration(labels) &&
+      !resolution.ruleId?.startsWith("application-") &&
       !["checkbox", "aria-checkbox"].includes(field.kind)
     ) {
       item.reason = resolution.selectionValues?.length

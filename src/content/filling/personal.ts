@@ -192,7 +192,8 @@ export async function fillPersonalFields(
         highlight(control, "review");
       } else if (
         custom.decision === "suggest" ||
-        control instanceof HTMLTextAreaElement
+        (control instanceof HTMLTextAreaElement &&
+          !custom.ruleId.startsWith("application-"))
       ) {
         item.status = "review";
         item.reason =

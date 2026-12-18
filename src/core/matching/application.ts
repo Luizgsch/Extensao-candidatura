@@ -1,5 +1,5 @@
 import { normalizeText } from "../normalization";
-import { manualReason, selfDeclaration } from "./manual";
+import { manualReason } from "./manual";
 import { optionMeaning, selectionValues } from "./options";
 import { selectionTypes } from "./selection";
 import { salaryPrompt } from "./salary-prompt";
@@ -535,11 +535,7 @@ export function resolveApplication(
     value = undefined;
 
   const suggestion =
-    explicitConvention ||
-    (partialDate && field.controlType === "text") ||
-    selfDeclaration(question) ||
-    answer.type === "long-text" ||
-    field.controlType === "textarea";
+    explicitConvention || (partialDate && field.controlType === "text");
 
   return {
     ...base,

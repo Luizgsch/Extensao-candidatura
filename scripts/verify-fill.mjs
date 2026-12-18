@@ -202,7 +202,7 @@ try {
     <form>
       <label for="salary">1. Qual a sua Pretensão Salarial (CLT)? Não colocar "à combinar"</label>
       <textarea id="salary"></textarea>
-      <label for="cpf">CPF</label><input id="cpf">
+      <label for="sex">Sexo</label><select id="sex"><option value="">Selecione</option><option>Masculino</option></select><label for="cpf">CPF</label><input id="cpf">
       <label for="privacy">Aceite a Política de Privacidade</label><input id="privacy" type="checkbox">
       <label for="cnh">Categoria da CNH</label>
       <select id="cnh"><option value="unspecified">Não Especificado</option><option value="ab">A/B</option></select>
@@ -224,6 +224,7 @@ try {
   Object.assign(state.candidate, {
     salaryExpectation: salary(2100),
     salaryJunior: salary(2600),
+    sex: { type: "text", value: { "pt-BR": "Masculino" } },
     cpf: { type: "text", value: { "pt-BR": "00000000000" } },
     licenseCategories: { type: "multiple-choice", value: ["A", "B"] },
     contractPreference: { type: "multiple-choice", value: ["CLT", "PJ"] },
@@ -247,31 +248,18 @@ try {
   );
   const infra = await command("FILL_ACTIVE_TAB");
   assert.equal(infra.ok, true);
-  assert.equal(await page.locator("#cpf").inputValue(), "");
+  assert.equal(await page.locator("#cpf").inputValue(), "00000000000");
+  assert.equal(await page.locator("#sex").inputValue(), "Masculino");
   assert.equal(await page.locator("#privacy").isChecked(), false);
   assert.equal(await page.locator("#cnh").inputValue(), "ab");
   assert.equal(await page.locator("#contract").inputValue(), "");
   assert.equal(await page.locator("#role").inputValue(), "Técnico de Teste");
   assert.equal(await page.locator("#start").inputValue(), "2024-06");
-  const suggestedSalary = infra.report.items.find(
-    (item) => item.suggestionPreview === "2600",
-  );
-  assert.ok(suggestedSalary?.suggestionId);
-  assert.ok(
-    infra.report.items.some(
-      (item) => item.suggestionPreview === "Descrição fictícia.",
-    ),
-  );
-  const appliedSalary = await popup.evaluate(
-    (suggestionId) =>
-      chrome.runtime.sendMessage({
-        type: "APPLY_SUGGESTION_ACTIVE_TAB",
-        suggestionId,
-      }),
-    suggestedSalary.suggestionId,
-  );
-  assert.equal(appliedSalary.ok, true);
   assert.equal(await page.locator("#salary").inputValue(), "2600");
+  assert.equal(
+    await page.locator("#work-description").inputValue(),
+    "Descrição fictícia.",
+  );
   console.log(
     "Infraestrutura no Edge: salário júnior, CNH, contrato, documentos manuais e experiência por bloco passaram.",
   );
