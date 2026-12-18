@@ -4,6 +4,13 @@ export function pandapeLabel(element: Element): string | undefined {
     Children: "Tem filhos",
     MaritalStatus: "Estado civil",
     Nationality: "Nacionalidade",
+    ExpCompany: "Empresa",
+    ExpJob: "Cargo",
+    ExpSalary: "Salário em R$",
+    ExpBeginDate: "Data início",
+    ExpEndDate: "Data conclusão",
+    ExpCurrentlyWorking: "Trabalho aqui atualmente",
+    ExpDescription: "Descrição das atividades",
     Sex: "Sexo",
     CPF: "CPF",
     AddressNumber: "Número do endereço",
@@ -136,6 +143,19 @@ export function recordContext(element: HTMLElement): RuleField["record"] {
     )
   )
     return undefined;
+  if (pandapeLabel(element)) {
+    const modalCompany = document.getElementById("ExpCompany");
+    if (
+      modalCompany instanceof HTMLInputElement &&
+      ((element.id.startsWith("Exp") &&
+        !element.id.startsWith("Experiences_")) ||
+        element.closest('[role="dialog"],.modal')?.contains(modalCompany))
+    )
+      return {
+        kind: "experience",
+        identity: modalCompany.value.trim().slice(0, 300),
+      };
+  }
   if (pandapeLabel(element) && /^Experiences_.+__/.test(element.id)) {
     const company = document.getElementById(
       element.id.replace(/__[^_]+$/, "__Company"),

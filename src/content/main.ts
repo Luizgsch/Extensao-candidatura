@@ -1,4 +1,4 @@
-import { preparePandape } from "./context/pandape";
+import { preparePandape, includePandapeExperience } from "./context/pandape";
 import { vacancyContext } from "./context/vacancy";
 import { startTeaching } from "./teaching/picker";
 import {
@@ -57,7 +57,10 @@ if (!window.__candidaturasBridgeInstalled) {
         sendResponse(inspectPage(document));
         return false;
       }
-      if (message.type === "PREPARE_PANDAPE") {
+      if (
+        message.type === "PREPARE_PANDAPE" ||
+        message.type === "INCLUDE_PANDAPE_EXPERIENCE"
+      ) {
         const raw =
           "organizations" in message ? message.organizations : undefined;
         if (
@@ -67,8 +70,14 @@ if (!window.__candidaturasBridgeInstalled) {
           return false;
         queue = queue
           .then(async () => {
-            await preparePandape(raw);
-            sendResponse(true);
+            const result =
+              message.type === "INCLUDE_PANDAPE_EXPERIENCE"
+                ? await includePandapeExperience()
+                : await preparePandape(
+                    raw[0],
+                    "current" in message && message.current === true,
+                  );
+            sendResponse(result === true);
           })
           .catch(() => {
             sendResponse(false);

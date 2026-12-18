@@ -102,13 +102,7 @@ function optionNode(list: HTMLElement, id: string) {
   );
 }
 function changeChecked(element: HTMLInputElement, value: boolean) {
-  Object.getOwnPropertyDescriptor(
-    HTMLInputElement.prototype,
-    "checked",
-  )!.set!.call(element, value);
-  element.dispatchEvent(new Event("click", { bubbles: true }));
-  element.dispatchEvent(new Event("input", { bubbles: true }));
-  element.dispatchEvent(new Event("change", { bubbles: true }));
+  if (element.checked !== value) element.click();
 }
 export async function writeSelection(
   field: SelectionField,

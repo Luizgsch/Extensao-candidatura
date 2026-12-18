@@ -6,7 +6,7 @@ const sections =
   /^(informacoes pessoais|perfil profissional|experiencia profissional|formacao academica|cursos e certificacoes|idiomas|competencias|pretensao salarial|informacoes complementares|diversidade)( obrigatorio| \d+)?$/;
 const pause = () => new Promise((resolve) => setTimeout(resolve, 80));
 
-export async function preparePandape(organizations: string[]) {
+export async function preparePandape(organization?: string, current = false) {
   if (!location.hostname.endsWith(".pandape.infojobs.com.br")) return;
   const form = document.getElementById("formSendCV");
   if (!(form instanceof HTMLFormElement)) return;
@@ -30,48 +30,79 @@ export async function preparePandape(organizations: string[]) {
     button.click();
     await pause();
   }
-  const companies = () => [
+
+  if (!organization) return;
+  const existing = [
     ...form.querySelectorAll<HTMLInputElement>(
       'input[id^="Experiences_"][id$="__Company"]',
     ),
   ];
-  if (companies().some((input) => input.value.trim()) || !organizations.length)
-    return;
-  const add = form.querySelector<HTMLElement>("#lnkIncludeExperience");
   if (
-    !add ||
-    !isVisible(add) ||
-    (add instanceof HTMLButtonElement && add.type === "submit")
+    existing.some(
+      (input) =>
+        normalizeText(
+          input.value.replace(/,\s*alocad[oa]\s+(?:na|no|em)\s+.+$/i, ""),
+        ) === normalizeText(organization),
+    )
   )
     return;
-  for (const organization of organizations.slice(0, 10)) {
-    const before = new Set(companies());
-    const empty = companies().find(
-      (input) =>
-        !input.value.trim() &&
-        !input.disabled &&
-        !input.readOnly &&
-        isVisible(input),
-    );
-    if (!empty) add.click();
-    let created: HTMLInputElement[] = empty ? [empty] : [];
+  let input = document.getElementById("ExpCompany");
+  if (!input || !isVisible(input)) {
+    const add = form.querySelector<HTMLElement>("#lnkIncludeExperience");
+    if (
+      !add ||
+      !isVisible(add) ||
+      (add instanceof HTMLButtonElement && add.type === "submit")
+    )
+      return;
+    add.click();
     for (let attempt = 0; attempt < 20; attempt++) {
-      if (created.length) break;
-      created = companies().filter((input) => !before.has(input));
-      if (created.length) break;
+      input = document.getElementById("ExpCompany");
+      if (input && isVisible(input)) break;
       await pause();
     }
-    const input = created[0];
-    if (
-      created.length !== 1 ||
-      !input ||
-      input.value ||
-      input.disabled ||
-      input.readOnly ||
-      !isVisible(input)
-    )
-      break;
-    setNativeValue(input, organization);
-    if (input.value !== organization) break;
   }
+  if (
+    !(input instanceof HTMLInputElement) ||
+    input.value.trim() ||
+    input.disabled ||
+    input.readOnly ||
+    !isVisible(input)
+  )
+    return;
+  setNativeValue(input, organization);
+  const checkbox = document.getElementById("ExpCurrentlyWorking");
+  if (
+    checkbox instanceof HTMLInputElement &&
+    checkbox.type === "checkbox" &&
+    checkbox.checked !== current &&
+    !checkbox.disabled
+  ) {
+    const label = [...(checkbox.labels ?? [])].find(isVisible);
+    (label ?? checkbox).click();
+  }
+  return input.value === organization;
+}
+
+export async function includePandapeExperience() {
+  if (!location.hostname.endsWith(".pandape.infojobs.com.br")) return false;
+  const button = document.getElementById("btnIncludeExperience");
+  const company = document.getElementById("ExpCompany");
+  const job = document.getElementById("ExpJob");
+  if (
+    !(button instanceof HTMLElement) ||
+    !isVisible(button) ||
+    !(company instanceof HTMLInputElement) ||
+    !company.value.trim() ||
+    !(job instanceof HTMLInputElement) ||
+    !job.value.trim() ||
+    (button instanceof HTMLButtonElement && button.type === "submit")
+  )
+    return false;
+  button.click();
+  for (let attempt = 0; attempt < 20; attempt++) {
+    if (!isVisible(company)) return true;
+    await pause();
+  }
+  return false;
 }

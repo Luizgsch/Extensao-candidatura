@@ -153,64 +153,88 @@ export async function actOnActiveTab(
         };
       return send({ type: "APPLY_SUGGESTION", suggestionId, resolution });
     }
-    if (url.hostname.endsWith(".pandape.infojobs.com.br")) {
+    let organizations: { name: string; current: boolean }[] = [];
+    if (vacancy.pandape) {
       const profile = state.profiles.find(
         (item) => item.id === scope.profileId,
       );
       const records = state.experiences.filter(
         (item) => !profile || profile.experienceIds.includes(item.id),
       );
-      await send({
-        type: "PREPARE_PANDAPE",
-        organizations: records
-          .map((item) => item.organization.trim())
-          .filter((name) => name && name.length <= 300),
-      });
+      organizations = records
+        .map((item) => ({
+          name: item.organization.trim(),
+          current: item.current,
+        }))
+        .filter(({ name }) => name && name.length <= 300)
+        .slice(0, 10);
+      await send({ type: "PREPARE_PANDAPE", organizations: [] });
     }
-    const keys = await send({ type: "PLAN_PERSONAL_FIELDS" }),
-      questions = await send({ type: "PLAN_RULE_FIELDS" });
-    if (
-      !Array.isArray(keys) ||
-      !keys.every(
-        (key) => typeof key === "string" && personalKeys.includes(key),
-      ) ||
-      !Array.isArray(questions) ||
-      questions.length > 1000
-    )
-      return {
-        ok: false,
-        error:
-          "Plano de campos inválido ou muito grande. Nenhum dado foi enviado.",
-      };
-    const candidate = Object.fromEntries(
-      keys
-        .filter((key) => Object.hasOwn(state.candidate, key))
-        .map((key) => [key, state.candidate[key]]),
-    );
-    const validQuestions = questions.filter(isRuleField);
-    const resolutions = validQuestions.map((field) =>
-      resolve(field, validQuestions),
-    );
-    const result = await send({
-      type: "FILL_PERSONAL_FIELDS",
-      candidate,
-      resolutions,
-      synonyms: state.synonyms,
-      minimum: state.settings.confidence.automaticMinimum,
-      preserveExisting: state.settings.preserveExisting,
-    });
-    if (
-      typeof result !== "object" ||
-      result === null ||
-      !("report" in result) ||
-      !isFillReport(result.report)
-    )
-      return {
-        ok: false,
-        error:
-          "Não foi possível confirmar o preenchimento. Revise a página e tente desfazer se necessário.",
-      };
-    return { ok: true, report: result.report };
+    const fill = async () => {
+      const keys = await send({ type: "PLAN_PERSONAL_FIELDS" }),
+        questions = await send({ type: "PLAN_RULE_FIELDS" });
+      if (
+        !Array.isArray(keys) ||
+        !keys.every(
+          (key) => typeof key === "string" && personalKeys.includes(key),
+        ) ||
+        !Array.isArray(questions) ||
+        questions.length > 1000
+      )
+        return {
+          ok: false,
+          error:
+            "Plano de campos inválido ou muito grande. Nenhum dado foi enviado.",
+        };
+      const candidate = Object.fromEntries(
+        keys
+          .filter((key) => Object.hasOwn(state.candidate, key))
+          .map((key) => [key, state.candidate[key]]),
+      );
+      const validQuestions = questions.filter(isRuleField);
+      const resolutions = validQuestions.map((field) =>
+        resolve(field, validQuestions),
+      );
+      const result = await send({
+        type: "FILL_PERSONAL_FIELDS",
+        candidate,
+        resolutions,
+        synonyms: state.synonyms,
+        minimum: state.settings.confidence.automaticMinimum,
+        preserveExisting: state.settings.preserveExisting,
+      });
+      if (
+        typeof result !== "object" ||
+        result === null ||
+        !("report" in result) ||
+        !isFillReport(result.report)
+      )
+        return {
+          ok: false,
+          error:
+            "Não foi possível confirmar o preenchimento. Revise a página e tente desfazer se necessário.",
+        };
+      return { ok: true as const, report: result.report };
+    };
+    let result = await fill();
+    for (const organization of organizations) {
+      if (
+        !result.ok ||
+        !(await send({
+          type: "PREPARE_PANDAPE",
+          organizations: [organization.name],
+          current: organization.current,
+        }))
+      )
+        continue;
+      result = await fill();
+      if (
+        !result.ok ||
+        !(await send({ type: "INCLUDE_PANDAPE_EXPERIENCE", organizations: [] }))
+      )
+        break;
+    }
+    return result;
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("Dados inválidos"))
       return {
