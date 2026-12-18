@@ -20,21 +20,39 @@ export async function writeValue(
       status: "preserved",
       reason: "Valor existente ou campo indisponível preservado.",
     };
-  if (element.maxLength >= 0 && value.length > element.maxLength)
+  const compact = value.replace(/\D/g, "");
+  const dateMask = /^\d{2}\/\d{2}\/\d{4}$/.test(value);
+  const write = dateMask && element.maxLength === 8 ? compact : value;
+  if (element.maxLength >= 0 && write.length > element.maxLength)
     return {
       status: "review",
       reason: "Resposta excede o tamanho aceito pelo campo.",
     };
+  if (element.value === value)
+    return {
+      status: "preserved",
+      reason: "O valor já corresponde à resposta.",
+    };
   const before = element.value;
+  const identifier = /^(?:\+?\d{8,13}|\d{2}\/\d{2}\/\d{4})$/.test(value);
+  const digits = (input: string) => input.replace(/\D/g, "");
   let result: {
     status: "filled" | "review" | "failed" | "preserved";
     reason: string;
     entry?: UndoEntry;
   };
   try {
-    setNativeValue(element, value);
+    setNativeValue(element, write);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    if (!element.isConnected || element.value !== value)
+    if (
+      !element.isConnected ||
+      (element.value !== write &&
+        !(
+          identifier &&
+          /^[+0-9() ./-]+$/.test(element.value) &&
+          digits(element.value) === digits(value)
+        ))
+    )
       result = {
         status: "failed",
         reason: "O site não manteve o valor. Revise manualmente.",

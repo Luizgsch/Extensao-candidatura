@@ -20,6 +20,8 @@ export interface RuleField {
   language: Language;
   fingerprint: string;
   mappingFingerprint?: import("../../shared/types").FieldMapping["fingerprint"];
+  maxLength?: number;
+  record?: { kind: "experience" | "education"; identity: string };
   options?: { id: string; label: string; value: string; disabled?: boolean }[];
 }
 export interface RuleResolution {
@@ -345,6 +347,19 @@ export function isRuleField(value: unknown): value is RuleField {
           (key === "fingerprint" ? 256000 : 6000),
     ) &&
     ["pt-BR", "en"].includes(String(field.language)) &&
+    (field.maxLength === undefined ||
+      (typeof field.maxLength === "number" &&
+        Number.isSafeInteger(field.maxLength) &&
+        field.maxLength >= 0)) &&
+    (field.record === undefined ||
+      (typeof field.record === "object" &&
+        field.record !== null &&
+        ["experience", "education"].includes(
+          String((field.record as RuleField["record"])?.kind),
+        ) &&
+        typeof (field.record as RuleField["record"])?.identity === "string" &&
+        (field.record as NonNullable<RuleField["record"]>).identity.length <=
+          300)) &&
     (!field.options ||
       (Array.isArray(field.options) &&
         field.options.length <= 1000 &&
@@ -365,6 +380,7 @@ export function isRuleField(value: unknown): value is RuleField {
       "tel",
       "url",
       "date",
+      "month",
       "textarea",
       "select-one",
       "select-multiple",

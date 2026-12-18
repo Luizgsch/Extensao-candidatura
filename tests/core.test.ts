@@ -658,3 +658,129 @@ test("experiência não implica disponibilidade, autorização ou certificação
       question,
     );
 });
+
+import { resolveApplication } from "../src/core/matching/application";
+test("perfil de candidatura distingue salário júnior, limites e revisão", () => {
+  const state = createDefaultState();
+  const salary = (value: number) => ({
+    type: "salary" as const,
+    value,
+    currency: "BRL",
+    period: "month" as const,
+  });
+  state.candidate = {
+    salaryExpectation: salary(2000),
+    salaryJunior: salary(2500),
+    salaryMinimum: salary(2000),
+    salaryMaximum: salary(3000),
+  };
+  const field = {
+    fieldId: "salary",
+    controlType: "textarea",
+    language: "pt-BR" as const,
+    fingerprint: "salary",
+  };
+  const vacancy = { title: "Analista de Infraestrutura Júnior" };
+  const response = resolveApplication(
+    {
+      ...field,
+      question:
+        '1. Qual a sua Pretensão Salarial (CLT)? Não colocar "à combinar"**&#xA0;**',
+    },
+    state,
+    vacancy,
+  );
+  assert.equal(response?.value, "2500");
+  assert.equal(response?.decision, "suggest");
+  assert.equal(
+    resolveApplication(
+      { ...field, question: "Pretensão salarial mínima" },
+      state,
+      vacancy,
+    )?.value,
+    "2000",
+  );
+  assert.equal(
+    resolveApplication(
+      { ...field, question: "Pretensão salarial máxima" },
+      state,
+      vacancy,
+    )?.value,
+    "3000",
+  );
+  assert.equal(
+    resolveApplication(
+      { ...field, question: "Pretensão salarial mínima anual" },
+      state,
+      vacancy,
+    ),
+    undefined,
+  );
+  assert.equal(
+    resolveApplication({ ...field, question: "CPF do candidato" }, state)
+      ?.decision,
+    "skip",
+  );
+  assert.equal(
+    resolveApplication(
+      { ...field, question: "Aceite a Política de Privacidade" },
+      state,
+    )?.decision,
+    "skip",
+  );
+});
+test("contrato único exige contexto e experiência isolada usa o registro correspondente", () => {
+  const state = createDefaultState();
+  state.candidate.contractPreference = {
+    type: "multiple-choice",
+    value: ["CLT", "PJ"],
+  };
+  state.experiences = [
+    {
+      id: "work",
+      organization: "Empresa de teste",
+      role: "Função teste",
+      startMonth: "2024-06",
+      current: true,
+      shortDescription: {},
+      fullDescription: {},
+      activities: [],
+    },
+  ];
+  const field = {
+    fieldId: "work",
+    controlType: "select-one",
+    language: "pt-BR" as const,
+    fingerprint: "work",
+    question: "Tipo de contrato desejado",
+  };
+  assert.equal(resolveApplication(field, state)?.decision, "skip");
+  assert.deepEqual(
+    resolveApplication(field, state, { text: "PJ" })?.selectionValues,
+    ["PJ"],
+  );
+  assert.equal(
+    resolveApplication(
+      {
+        ...field,
+        question: "Cargo",
+        controlType: "text",
+        record: { kind: "experience", identity: "Empresa de teste" },
+      },
+      state,
+    )?.value,
+    "Função teste",
+  );
+  assert.equal(
+    resolveApplication(
+      {
+        ...field,
+        question: "Cargo",
+        controlType: "text",
+        record: { kind: "experience", identity: "Empresa diferente" },
+      },
+      state,
+    ),
+    undefined,
+  );
+});

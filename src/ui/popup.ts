@@ -89,7 +89,7 @@ function showReport(report: FillReport) {
   $("editable").textContent = String(report.editable);
   undoAvailable = report.undoAvailable;
   note.textContent =
-    "Seleções e campos dinâmicos: recursos experimentais, com validação completa prevista na parte 13. Textos longos exigem clique; frames continuam manuais.";
+    "Revise as sugestões e os campos pendentes antes de continuar no site.";
   if (report.dynamicChanges)
     note.textContent +=
       " Novos campos detectados; clique em Preencher página novamente.";
@@ -108,6 +108,18 @@ function showReport(report: FillReport) {
     const description = document.createElement("span");
     description.textContent = labels[item.status] + ": " + item.reason;
     li.append(title, description);
+    if (item.section && item.section !== item.label) {
+      const section = document.createElement("span");
+      section.textContent = item.section;
+      li.insertBefore(section, description);
+    }
+    if (item.currentValue !== undefined && item.proposedValue !== undefined) {
+      const current = document.createElement("span");
+      current.textContent = "Valor atual: " + item.currentValue;
+      const proposed = document.createElement("span");
+      proposed.textContent = "Valor do cadastro: " + item.proposedValue;
+      li.append(current, proposed);
+    }
     if (item.ruleName) {
       const meta = document.createElement("span");
       meta.textContent =

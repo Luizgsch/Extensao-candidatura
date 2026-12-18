@@ -1,3 +1,4 @@
+import { manualReason } from "../../core/matching/manual";
 import type { RuleField, RuleResolution } from "../../core/matching/rules";
 import {
   describeRuleField,
@@ -37,8 +38,9 @@ export function suggestionPlan(
     !suggestion?.resolution.ruleId ||
     !canWrite(suggestion.element) ||
     suggestion.element.value !== suggestion.before ||
-    foreignContext(suggestion.element) ||
+    (foreignContext(suggestion.element) && !suggestion.field.record) ||
     isBlockedSignals(signals(suggestion.element)) ||
+    manualReason(Object.values(signals(suggestion.element)).join(" ")) ||
     describeRuleField(suggestion.element).fingerprint !==
       suggestion.field.fingerprint
   )

@@ -1,3 +1,4 @@
+import { manualReason, selfDeclaration } from "../../core/matching/manual";
 import { isSelectionElement } from "../controls/selection-fields";
 import type { AnswerValue } from "../../shared/types";
 import {
@@ -33,6 +34,7 @@ export function planPersonalFields(): string[] {
             e instanceof HTMLInputElement &&
             supported.has(e.type) &&
             isSimpleControl(e) &&
+            !manualReason(Object.values(signals(e)).join(" ")) &&
             !foreignContext(e),
         )
         .map((e) => matchPersonalField(signals(e)).key)
@@ -81,7 +83,10 @@ export async function fillPersonalFields(
     const item: FieldOutcome = {
       label: label.slice(0, 180) || "Campo sem identificação",
       status: "unsupported",
-      reason: "Seleções e anexos precisam de revisão manual nesta etapa.",
+      reason:
+        element.type === "file"
+          ? "Anexo: confira a versão e selecione o arquivo no site."
+          : "Controle " + element.type + " precisa de revisão manual.",
     };
     if (!native) {
       report.unsupported++;
@@ -90,19 +95,51 @@ export async function fillPersonalFields(
     }
     const control = element as NativeTextControl,
       descriptor = describeRuleField(control);
+    const manual = manualReason(Object.values(signals(control)).join(" "));
     const custom = resolutions.find((r) => r.fieldId === descriptor.fieldId);
+    if (descriptor.mappingFingerprint?.section)
+      item.section = descriptor.mappingFingerprint.section.slice(0, 180);
+    if (
+      !manual &&
+      custom?.value !== undefined &&
+      custom.decision !== "skip" &&
+      !isBlockedSignals(signals(control)) &&
+      (!foreignContext(control) || descriptor.record) &&
+      control.value.trim() &&
+      custom.value !== control.value &&
+      preserveExisting
+    ) {
+      item.currentValue = control.value.slice(0, 180);
+      item.proposedValue = custom.value.slice(0, 180);
+    }
     const match =
       control instanceof HTMLInputElement && !foreignContext(control)
         ? matchPersonalField(signals(control))
         : { score: 0, ambiguous: false };
     if (match.key || custom?.ruleId) report.recognized++;
-    if (
+    if (manual) {
+      item.status = "review";
+      item.reason = manual;
+    } else if (
       !canWrite(control) ||
       (preserveExisting && control.value.trim() !== "")
     ) {
       item.status = "preserved";
       item.reason = "Valor existente ou campo indisponível preservado.";
-    } else if (foreignContext(control) || isBlockedSignals(signals(control))) {
+    } else if (selfDeclaration(descriptor.question) && !custom?.ruleId) {
+      item.status = "review";
+      item.reason = "Autodeclaração: revise no site.";
+    } else if (
+      custom?.decision === "skip" &&
+      !custom.ruleId &&
+      (descriptor.record || manualReason(descriptor.question))
+    ) {
+      item.status = "review";
+      item.reason = custom.reason;
+    } else if (
+      (foreignContext(control) && !descriptor.record) ||
+      isBlockedSignals(signals(control))
+    ) {
       item.status = "review";
       item.reason = "Seção ou campo protegido. Revise manualmente.";
     } else if (custom?.mapped && !custom.ruleId) {
@@ -114,7 +151,9 @@ export async function fillPersonalFields(
       highlight(control, "review");
     } else if (
       match.key &&
+      !descriptor.record &&
       !custom?.mapped &&
+      !custom?.ruleId?.startsWith("application-") &&
       (candidate[match.key] || !custom?.ruleId)
     ) {
       const answer = candidate[match.key],
@@ -156,7 +195,10 @@ export async function fillPersonalFields(
         control instanceof HTMLTextAreaElement
       ) {
         item.status = "review";
-        item.reason = "Resposta salva sugerida. Insira somente após revisar.";
+        item.reason =
+          custom.decision === "suggest"
+            ? custom.reason
+            : "Resposta salva sugerida. Insira somente após revisar.";
         const id = propose(descriptor, custom);
         if (id) {
           item.suggestionId = id;
@@ -178,9 +220,9 @@ export async function fillPersonalFields(
         if (result.entry) batch.push(result.entry);
       }
     } else if (control instanceof HTMLTextAreaElement) {
-      item.status = "unsupported";
+      item.status = "unknown";
       item.reason =
-        "Texto longo sem sugestão correspondente. Revise manualmente.";
+        "Texto longo sem resposta cadastrada. Cadastre ou ensine uma resposta.";
     } else {
       item.status = "unknown";
       item.reason = "Pergunta sem correspondência confiável.";

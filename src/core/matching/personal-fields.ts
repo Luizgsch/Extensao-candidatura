@@ -41,7 +41,13 @@ const aliases: Record<string, string[]> = {
     "mobile number",
     "numero de telefone",
   ],
-  birthDate: ["data de nascimento", "birth date", "date of birth", "dob"],
+  birthDate: [
+    "data nascimento",
+    "data de nascimento",
+    "birth date",
+    "date of birth",
+    "dob",
+  ],
   cpf: ["cpf"],
   rg: ["rg"],
   issuer: ["orgao expedidor", "orgao emissor"],
@@ -154,7 +160,13 @@ export function isBlockedSignals(signals: PersonalSignals): boolean {
   ];
   const semanticToken = signals.autocomplete.trim().split(/\s+/).at(-1) ?? "";
   if (
-    semanticToken.startsWith("tel-") ||
+    (semanticToken.startsWith("tel-") &&
+      ![
+        "tel-country-code",
+        "tel-area-code",
+        "tel-local",
+        "tel-national",
+      ].includes(semanticToken)) ||
     semanticToken.startsWith("cc-") ||
     semanticToken.startsWith("transaction-") ||
     [
@@ -173,7 +185,11 @@ export function isBlockedSignals(signals: PersonalSignals): boolean {
   return false;
 }
 export function matchPersonalField(signals: PersonalSignals): PersonalMatch {
-  if (isBlockedSignals(signals)) return { score: 0, ambiguous: false };
+  if (
+    isBlockedSignals(signals) ||
+    signals.autocomplete.trim().split(/\s+/).at(-1)?.startsWith("tel-")
+  )
+    return { score: 0, ambiguous: false };
   const label = keys(signals.label),
     name = keys(signals.name),
     id = keys(signals.id),

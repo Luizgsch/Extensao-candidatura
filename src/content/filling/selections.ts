@@ -1,3 +1,4 @@
+import { manualReason, selfDeclaration } from "../../core/matching/manual";
 import {
   selectionFields,
   selectionDescriptor,
@@ -9,7 +10,6 @@ import { remember, type UndoEntry } from "../undo/history";
 import type { FillReport, FieldOutcome } from "../../shared/filling";
 import type { RuleResolution } from "../../core/matching/rules";
 import type { AppState } from "../../shared/types";
-import { normalizeText } from "../../core/normalization";
 export async function fillSelections(
   report: FillReport,
   resolutions: RuleResolution[],
@@ -36,20 +36,25 @@ export async function fillSelections(
     if (resolution?.ruleId || resolution?.selectionValues) report.recognized++;
     if (resolution?.ruleName) item.ruleName = resolution.ruleName;
     if (resolution) item.score = resolution.score;
-    const consent =
-      /termo|privacidade|consent|policy|politica|marketing|newsletter|autoriz.*dados|declar|truthful|verdadeir|i agree/.test(
-        normalizeText(
-          field.question + " " + field.members.map(labelFor).join(" "),
-        ),
-      );
-    if (!resolution) {
+    const labels = field.question + " " + field.members.map(labelFor).join(" ");
+    const manual = manualReason(labels);
+    if (descriptor.mappingFingerprint?.section)
+      item.section = descriptor.mappingFingerprint.section.slice(0, 180);
+    if (manual) {
+      item.reason = manual;
+    } else if (!resolution) {
       item.status = "unknown";
       item.reason = "Resposta não cadastrada ou pergunta não reconhecida.";
     } else if (resolution.fingerprint !== descriptor.fingerprint) {
       item.reason = "Opções ou pergunta alteradas. Preencha novamente.";
-    } else if (consent && !resolution.consentApproved) {
-      item.reason =
-        "Aceite ou declaração exige regra explícita para a pergunta completa.";
+    } else if (
+      selfDeclaration(labels) &&
+      !["checkbox", "aria-checkbox"].includes(field.kind)
+    ) {
+      item.reason = resolution.selectionValues?.length
+        ? "Revise no site. Opção cadastrada: " +
+          resolution.selectionValues.join(", ")
+        : "Autodeclaração: revise no site.";
     } else if (
       resolution.decision === "skip" ||
       resolution.decision === "suggest" ||
@@ -57,7 +62,8 @@ export async function fillSelections(
     ) {
       item.reason =
         resolution.decision === "suggest"
-          ? "Seleção sugerida; revise e escolha manualmente no site."
+          ? "Revise no site. Opção cadastrada: " +
+            (resolution.selectionValues?.join(", ") || "não identificada")
           : resolution.reason;
     } else {
       const result = await writeSelection(

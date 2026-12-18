@@ -1,7 +1,6 @@
 import { learnedFingerprint } from "./learned-target";
 import { normalizeText } from "../../core/normalization";
 import {
-  matchPersonalField,
   isBlockedSignals,
   type PersonalSignals,
 } from "../../core/matching/personal-fields";
@@ -44,6 +43,20 @@ export function signals(element: NativeTextControl): PersonalSignals {
       }
     }
   }
+  if (
+    /^(nome|name)$/i.test(label) &&
+    [...(element.form ?? document).querySelectorAll("input")].some(
+      (other) =>
+        other !== element &&
+        (other.autocomplete === "family-name" ||
+          [...(other.labels ?? [])].some((item) =>
+            /^(sobrenome|last name|surname)\s*\*?$/i.test(
+              item.textContent?.trim() ?? "",
+            ),
+          )),
+    )
+  )
+    label = "Primeiro nome";
   return {
     label: label.slice(0, 2000),
     autocomplete: element.autocomplete,
@@ -76,6 +89,49 @@ export function languageOf(element: Element): Language {
     ? "en"
     : "pt-BR";
 }
+export function recordContext(element: HTMLElement): RuleField["record"] {
+  const heading = learnedFingerprint(element, "").section ?? "";
+  const section = normalizeText(heading);
+  if (
+    /referenc|reference|emergency contact|contato de emergencia|dados da empresa|company details|dados da mae|dados do pai|filiacao|parent details/.test(
+      section,
+    )
+  )
+    return undefined;
+  let parent = element.parentElement;
+  for (
+    let depth = 0;
+    parent && depth < 6 && !["BODY", "HTML", "FORM"].includes(parent.tagName);
+    depth++, parent = parent.parentElement
+  ) {
+    const anchors = [
+      ...parent.querySelectorAll<HTMLInputElement>("input"),
+    ].flatMap((input) => {
+      const label = normalizeText(signals(input).label).replace(
+        / (obrigatorio|obrigatoria|required)$/,
+        "",
+      );
+      const kind = /^(empresa|empregador|company|employer)$/.test(label)
+        ? "experience"
+        : /^(instituicao|instituicao de ensino|institution|school)$/.test(label)
+          ? "education"
+          : undefined;
+      return kind
+        ? [{ kind, identity: input.value.trim().slice(0, 300) } as const]
+        : [];
+    });
+    if (anchors.length > 1) return undefined;
+    if (
+      anchors.length === 1 &&
+      (parent.matches('fieldset,section,[role="group"],[role="dialog"]') ||
+        /experiencia|work experience|employment history|formacao|education|certific|curso/.test(
+          section,
+        ))
+    )
+      return anchors[0];
+  }
+  return undefined;
+}
 export function describeRuleField(element: NativeTextControl): RuleField {
   let fieldId = ids.get(element);
   if (!fieldId) {
@@ -86,23 +142,39 @@ export function describeRuleField(element: NativeTextControl): RuleField {
   const s = signals(element),
     question =
       s.label ||
+      (
+        {
+          "tel-country-code": "DDI",
+          "tel-area-code": "DDD",
+          "tel-local": "Número sem DDD",
+          "tel-national": "Celular",
+          "bday-day": "Dia do nascimento",
+          "bday-month": "Mês do nascimento",
+          "bday-year": "Ano do nascimento",
+        } as Record<string, string>
+      )[s.autocomplete.split(/\s+/).at(-1) ?? ""] ||
       s.placeholder ||
       s.name.replace(/([a-z])([A-Z])/g, "$1 $2") ||
       s.id;
   const controlType =
       element instanceof HTMLTextAreaElement ? "textarea" : element.type,
     language = languageOf(element);
+  const record = recordContext(element);
   return {
     fieldId,
+    ...(record ? { record } : {}),
     question,
     mappingFingerprint: learnedFingerprint(element, controlType),
     controlType,
+    ...(element.maxLength >= 0 ? { maxLength: element.maxLength } : {}),
     language,
     fingerprint: JSON.stringify([
       s,
       controlType,
       language,
       foreignContext(element),
+      record,
+      element.maxLength,
     ]),
   };
 }
@@ -114,12 +186,11 @@ export function planRuleFields(): RuleField[] {
   return visibleNativeControls(document)
     .filter(isSimpleControl)
     .filter((element) => {
-      if (foreignContext(element) || isBlockedSignals(signals(element)))
+      if (
+        (foreignContext(element) && !recordContext(element)) ||
+        isBlockedSignals(signals(element))
+      )
         return false;
-      if (element instanceof HTMLInputElement) {
-        const match = matchPersonalField(signals(element));
-        // Learned mappings may disambiguate label/id conflicts; protected fields remain excluded above.
-      }
       return true;
     })
     .map(describeRuleField)

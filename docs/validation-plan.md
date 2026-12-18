@@ -36,3 +36,10 @@ Até a conclusão, seleções e observação dinâmica são experimentais. Revis
 - Validar pergunta numerada da Gupy com CLT e instrução para não colocar valor a combinar, inclusive espaços HTML.
 - Conferir preenchimento mensal em BRL, preservação de valor existente e desfazer; outras moedas, períodos e perguntas negativas continuam protegidos.
 - Validar identificação por texto próximo quando o campo não possui label associado. Validação funcional pendente na parte 13.
+
+## Perfil de infraestrutura (0.8.0)
+
+- Coberto no formulário local do Edge: pergunta salarial numerada em área de texto, valor de vaga júnior, revisão e inserção explícita, CNH em lista única, contrato sem contexto, proteção de documentos e de aceite, preenchimento de experiência identificada pela empresa e data nativa de mês.
+- Coberto em testes de regras: limites salariais, ausência de conversão anual, contrato anunciado e isolamento entre registros profissionais.
+- A validar em sessão autenticada: Pandapé e Gupy com campos dependentes, listas pesquisáveis, repetição de registros, máscaras específicas, editor rico, seção recolhida e anexos. Registrar por controle o valor confirmado pelo site e campos pendentes.
+- Para atualizar a instalação pessoal, gere o build pessoal, recarregue a extensão e use o botão **Carregar meu cadastro** nas configurações abertas pelo popup. O perfil **Infraestrutura, Suporte e Field Service** reúne as experiências atuais da busca.

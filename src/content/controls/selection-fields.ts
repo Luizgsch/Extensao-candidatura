@@ -1,6 +1,11 @@
 import { learnedFingerprint } from "../context/learned-target";
 import { isVisible } from "./visibility";
-import { signals, foreignContext, languageOf } from "../context/fields";
+import {
+  signals,
+  foreignContext,
+  languageOf,
+  recordContext,
+} from "../context/fields";
 import {
   matchPersonalField,
   isBlockedSignals,
@@ -36,7 +41,7 @@ export function isSelectionElement(element: Element): boolean {
     element instanceof HTMLSelectElement ||
     (element instanceof HTMLInputElement &&
       ["radio", "checkbox"].includes(element.type)) ||
-    ["combobox", "radio", "checkbox"].includes(
+    ["combobox", "radio", "checkbox", "switch"].includes(
       element.getAttribute("role") ?? "",
     )
   );
@@ -83,19 +88,36 @@ function questionFor(
         .map((id) => document.getElementById(id)?.textContent ?? "")
         .join(" ");
     if (question) return question.trim();
+    const container = root.parentElement?.parentElement;
+    const heading = container?.querySelector(
+      ":scope > label,:scope > legend,:scope > h3,:scope > h4",
+    );
+    if (
+      heading &&
+      !members.some(
+        (member) =>
+          heading.contains(member) || heading.getAttribute("for") === member.id,
+      )
+    )
+      return heading.textContent?.trim() ?? "";
     return (root.getAttribute("name") ?? "").replace(
       /([a-z])([A-Z])/g,
       "$1 $2",
     );
   }
-  return labelFor(root) || root.getAttribute("name") || root.id;
+  return (
+    labelFor(root) ||
+    learnedFingerprint(root, "").label ||
+    root.getAttribute("name") ||
+    root.id
+  );
 }
 export function selectionFields(): SelectionField[] {
   const result: SelectionField[] = [];
   const seen = new Set<HTMLElement>();
   const nodes = [
     ...document.querySelectorAll<HTMLElement>(
-      "select,input[type=radio],input[type=checkbox],[role=combobox],[role=radio],[role=checkbox]",
+      "select,input[type=radio],input[type=checkbox],[role=combobox],[role=radio],[role=checkbox],[role=switch]",
     ),
   ];
   for (const node of nodes) {
@@ -137,7 +159,7 @@ export function selectionFields(): SelectionField[] {
       kind =
         node.getAttribute("role") === "combobox"
           ? "combobox"
-          : node.getAttribute("role") === "checkbox"
+          : ["checkbox", "switch"].includes(node.getAttribute("role") ?? "")
             ? "aria-checkbox"
             : "aria-radio";
       if (kind === "aria-radio") {
@@ -156,7 +178,7 @@ export function selectionFields(): SelectionField[] {
     );
     if (
       !question ||
-      foreignContext(node) ||
+      (foreignContext(node) && !recordContext(node)) ||
       isBlockedSignals({
         label: question,
         autocomplete: node.getAttribute("autocomplete") ?? "",
@@ -233,8 +255,10 @@ export function selectionOptions(field: SelectionField) {
   }));
 }
 export function selectionDescriptor(field: SelectionField): RuleField {
+  const record = recordContext(field.root);
   return {
     fieldId: field.id,
+    ...(record ? { record } : {}),
     mappingFingerprint: learnedFingerprint(
       field.root,
       field.kind,
@@ -247,6 +271,7 @@ export function selectionDescriptor(field: SelectionField): RuleField {
     language: languageOf(field.root),
     fingerprint: JSON.stringify([
       field.kind,
+      record,
       field.question,
       field.root.id,
       field.root.getAttribute("name"),

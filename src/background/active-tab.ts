@@ -1,3 +1,4 @@
+import { resolveApplication } from "../core/matching/application";
 import { beginTeaching } from "./teaching";
 import { resolveLearned } from "../core/matching/learned";
 import { resolveSelection, selectionTypes } from "../core/matching/selection";
@@ -85,6 +86,41 @@ export async function actOnActiveTab(
       domain: url.hostname,
       ...(selected ? { profileId: selected.id } : {}),
     };
+    const context = await send({ type: "GET_VACANCY_CONTEXT" });
+    const raw = context as { title?: unknown; text?: unknown } | undefined;
+    const vacancy = {
+      title:
+        typeof raw?.title === "string" ? raw.title.slice(0, 200) : undefined,
+      text: typeof raw?.text === "string" ? raw.text.slice(0, 200) : undefined,
+    };
+    const resolve = (
+      field: import("../core/matching/rules").RuleField,
+      all: import("../core/matching/rules").RuleField[],
+    ) => {
+      const application = resolveApplication(field, state, vacancy);
+      if (
+        field.record ||
+        application?.decision === "skip" ||
+        application?.decision === "suggest"
+      )
+        return (
+          application ?? {
+            fieldId: field.fieldId,
+            fingerprint: field.fingerprint,
+            score: 0,
+            decision: "skip" as const,
+            reason:
+              "Identifique o registro pelo nome da empresa ou instituição.",
+          }
+        );
+      return (
+        resolveLearned(field, state, scope, url.pathname, all) ??
+        application ??
+        (selectionTypes.has(field.controlType)
+          ? resolveSelection(field, state, scope)
+          : resolveRule(field, state, scope))
+      );
+    };
     if (operation === "APPLY_SUGGESTION_ACTIVE_TAB") {
       if (!suggestionId) return { ok: false, error: "Sugestão inválida." };
       const plan = await send({ type: "GET_SUGGESTION_PLAN", suggestionId });
@@ -103,9 +139,7 @@ export async function actOnActiveTab(
       const all = await send({ type: "PLAN_RULE_FIELDS" });
       if (!Array.isArray(all) || !all.every(isRuleField))
         return { ok: false, error: "Plano atualizado inválido." };
-      const resolution =
-        resolveLearned(plan.field, state, scope, url.pathname, all) ??
-        resolveRule(plan.field, state, scope);
+      const resolution = resolve(plan.field, all);
       if (
         resolution.ruleId !== plan.ruleId ||
         resolution.decision === "skip" ||
@@ -139,13 +173,7 @@ export async function actOnActiveTab(
         .filter((key) => Object.hasOwn(state.candidate, key))
         .map((key) => [key, state.candidate[key]]),
     );
-    const resolutions = questions.map(
-      (field) =>
-        resolveLearned(field, state, scope, url.pathname, questions) ??
-        (selectionTypes.has(field.controlType)
-          ? resolveSelection(field, state, scope)
-          : resolveRule(field, state, scope)),
-    );
+    const resolutions = questions.map((field) => resolve(field, questions));
     const result = await send({
       type: "FILL_PERSONAL_FIELDS",
       candidate,

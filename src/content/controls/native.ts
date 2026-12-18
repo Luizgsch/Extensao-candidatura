@@ -11,7 +11,9 @@ export function isSimpleControl(
   return (
     element instanceof HTMLTextAreaElement ||
     (element instanceof HTMLInputElement &&
-      ["text", "email", "tel", "url", "number", "date"].includes(element.type))
+      ["text", "email", "tel", "url", "number", "date", "month"].includes(
+        element.type,
+      ))
   );
 }
 export function canWrite(element: NativeTextControl): boolean {

@@ -197,6 +197,84 @@ try {
   await command("UNDO_ACTIVE_TAB");
   assert.equal(await page.locator("#city").inputValue(), "Cidade já informada");
   assert.equal(await page.evaluate(() => window.submissions), 0);
+  await page.setContent(`
+    <main><h1>Analista de Infraestrutura Júnior</h1>
+    <form>
+      <label for="salary">1. Qual a sua Pretensão Salarial (CLT)? Não colocar "à combinar"</label>
+      <textarea id="salary"></textarea>
+      <label for="cpf">CPF</label><input id="cpf">
+      <label for="privacy">Aceite a Política de Privacidade</label><input id="privacy" type="checkbox">
+      <label for="cnh">Categoria da CNH</label>
+      <select id="cnh"><option value="">Selecione</option><option value="ab">A/B</option></select>
+      <label for="contract">Tipo de contrato desejado</label>
+      <select id="contract"><option value="">Selecione</option><option>CLT</option><option>PJ</option></select>
+      <fieldset><legend>Experiência profissional</legend>
+        <label for="company">Empresa</label><input id="company" value="Empresa Fictícia">
+        <label for="role">Cargo</label><input id="role">
+        <label for="start">Data início</label><input id="start" type="month">
+        <label for="work-description">Descrição das atividades</label><textarea id="work-description"></textarea>
+      </fieldset>
+    </form></main>`);
+  const salary = (value) => ({
+    type: "salary",
+    value,
+    currency: "BRL",
+    period: "month",
+  });
+  Object.assign(state.candidate, {
+    salaryExpectation: salary(2100),
+    salaryJunior: salary(2600),
+    cpf: { type: "text", value: { "pt-BR": "00000000000" } },
+    licenseCategories: { type: "multiple-choice", value: ["A", "B"] },
+    contractPreference: { type: "multiple-choice", value: ["CLT", "PJ"] },
+  });
+  state.settings.preserveExisting = true;
+  state.experiences = [
+    {
+      id: "fixture-job",
+      organization: "Empresa Fictícia",
+      role: "Técnico de Teste",
+      startMonth: "2024-06",
+      current: true,
+      shortDescription: {},
+      fullDescription: { "pt-BR": "Descrição fictícia." },
+      activities: [],
+    },
+  ];
+  await popup.evaluate(
+    (next) => chrome.storage.local.set({ applicationState: next }),
+    state,
+  );
+  const infra = await command("FILL_ACTIVE_TAB");
+  assert.equal(infra.ok, true);
+  assert.equal(await page.locator("#cpf").inputValue(), "");
+  assert.equal(await page.locator("#privacy").isChecked(), false);
+  assert.equal(await page.locator("#cnh").inputValue(), "ab");
+  assert.equal(await page.locator("#contract").inputValue(), "");
+  assert.equal(await page.locator("#role").inputValue(), "Técnico de Teste");
+  assert.equal(await page.locator("#start").inputValue(), "2024-06");
+  const suggestedSalary = infra.report.items.find(
+    (item) => item.suggestionPreview === "2600",
+  );
+  assert.ok(suggestedSalary?.suggestionId);
+  assert.ok(
+    infra.report.items.some(
+      (item) => item.suggestionPreview === "Descrição fictícia.",
+    ),
+  );
+  const appliedSalary = await popup.evaluate(
+    (suggestionId) =>
+      chrome.runtime.sendMessage({
+        type: "APPLY_SUGGESTION_ACTIVE_TAB",
+        suggestionId,
+      }),
+    suggestedSalary.suggestionId,
+  );
+  assert.equal(appliedSalary.ok, true);
+  assert.equal(await page.locator("#salary").inputValue(), "2600");
+  console.log(
+    "Infraestrutura no Edge: salário júnior, CNH, contrato, documentos manuais e experiência por bloco passaram.",
+  );
   console.log(
     "MVP real no Edge: PT/EN, React controlado, eventos, ambiguidades, segredos, terceiros, preservação, limites, campos novos, desfazer e envio manual passaram. Host de teste autorizado apenas no pacote isolado.",
   );

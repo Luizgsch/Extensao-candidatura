@@ -4,6 +4,9 @@ export interface FieldOutcome {
   label: string;
   status: FieldStatus;
   reason: string;
+  section?: string;
+  proposedValue?: string;
+  currentValue?: string;
   ruleName?: string;
   score?: number;
   suggestionId?: string;

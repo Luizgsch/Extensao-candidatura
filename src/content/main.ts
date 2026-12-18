@@ -1,3 +1,4 @@
+import { vacancyContext } from "./context/vacancy";
 import { startTeaching } from "./teaching/picker";
 import {
   selectionFields,
@@ -45,6 +46,10 @@ if (!window.__candidaturasBridgeInstalled) {
         Array.isArray(message.rules)
       ) {
         sendResponse(startTeaching(message.sessionId, message.rules));
+        return false;
+      }
+      if (message.type === "GET_VACANCY_CONTEXT") {
+        sendResponse(vacancyContext());
         return false;
       }
       if (message.type === "INSPECT_PAGE") {
