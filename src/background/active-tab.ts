@@ -248,6 +248,38 @@ export async function actOnActiveTab(
     const skills = state.candidate.skills;
     if (result.ok && vacancy.pandape && skills?.type === "multiple-choice")
       await send({ type: "ADD_PANDAPE_SKILLS", skills: skills.value });
+    if (result.ok && vacancy.pandape) {
+      const description = state.candidate.technicalDescription;
+      const locationText = (key: "state" | "city") => {
+        const answer = state.candidate[key];
+        return answer?.type === "text" ? answer.value["pt-BR"] : undefined;
+      };
+      for (const education of state.education) {
+        const certificate =
+          state.candidate.technicalEducationRecord?.value === education.id;
+        if (
+          !certificate &&
+          state.candidate.mainEducationRecord?.value !== education.id
+        )
+          continue;
+        await send({
+          type: "ADD_PANDAPE_TRAINING",
+          item: {
+            course: education.course,
+            institution: education.institution,
+            certificate,
+            region: locationText("state"),
+            city: locationText("city"),
+            start: education.startYear + "-01",
+            end: education.endYear ? education.endYear + "-12" : undefined,
+            description:
+              certificate && description?.type === "long-text"
+                ? description.value["pt-BR"]
+                : undefined,
+          },
+        });
+      }
+    }
     return result;
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("Dados inválidos"))

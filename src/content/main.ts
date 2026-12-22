@@ -1,3 +1,4 @@
+import { addPandapeTraining } from "./context/pandape";
 import { addPandapeEnglish, addPandapeSkills } from "./context/pandape";
 import { preparePandape, includePandapeExperience } from "./context/pandape";
 import { vacancyContext } from "./context/vacancy";
@@ -115,6 +116,28 @@ if (!window.__candidaturasBridgeInstalled) {
           .then(async () => {
             await addPandapeSkills(skills);
             sendResponse(true);
+          })
+          .catch(() => {
+            sendResponse(false);
+          });
+        return true;
+      }
+      if (
+        message.type === "ADD_PANDAPE_TRAINING" &&
+        "item" in message &&
+        typeof message.item === "object" &&
+        message.item !== null
+      ) {
+        const item = message.item as Parameters<typeof addPandapeTraining>[0];
+        if (
+          typeof item.course !== "string" ||
+          typeof item.institution !== "string" ||
+          typeof item.certificate !== "boolean"
+        )
+          return false;
+        queue = queue
+          .then(async () => {
+            sendResponse(await addPandapeTraining(item));
           })
           .catch(() => {
             sendResponse(false);

@@ -167,7 +167,7 @@ export async function addPandapeSkills(skills: string[]) {
   if (!panel || !group) return;
   const button = [
     ...group.querySelectorAll<HTMLElement>(
-      'button,[role="button"],a,input[type=button],span',
+      'button,[role="button"],a,input[type=button],span,label,div',
     ),
   ].find(
     (node) =>
@@ -175,7 +175,9 @@ export async function addPandapeSkills(skills: string[]) {
         node instanceof HTMLInputElement
           ? node.value
           : (node.textContent ?? ""),
-      ) === "incluir" && isVisible(node),
+      ) === "incluir" &&
+      !node.contains(input) &&
+      isVisible(node),
   );
   if (
     !button ||
@@ -187,13 +189,148 @@ export async function addPandapeSkills(skills: string[]) {
   for (const skill of skills.slice(0, 30)) {
     if (input.maxLength >= 0 && skill.length > input.maxLength) continue;
     if (normalizeText(panel.innerText).includes(normalizeText(skill))) continue;
+    input.focus();
     setNativeValue(input, skill);
-    await pause();
+    input.dispatchEvent(
+      new KeyboardEvent("keyup", { bubbles: true, key: skill.at(-1) ?? "" }),
+    );
+    for (let attempt = 0; attempt < 10; attempt++) {
+      await pause();
+      const matches = [
+        ...document.querySelectorAll<HTMLElement>(
+          "li.ui-menu-item, [role=option], .tt-suggestion",
+        ),
+      ].filter(
+        (option) =>
+          isVisible(option) &&
+          normalizeText(option.textContent ?? "") === normalizeText(skill),
+      );
+      if (matches.length !== 1) continue;
+      matches[0]?.click();
+      break;
+    }
     button.click();
     await pause();
     if (input.value.trim()) {
       setNativeValue(input, "");
-      break;
     }
   }
+}
+
+type Training = {
+  course: string;
+  institution: string;
+  start?: string;
+  end?: string;
+  description?: string;
+  certificate: boolean;
+  region?: string;
+  city?: string;
+};
+
+export async function addPandapeTraining(item: Training) {
+  if (!location.hostname.endsWith(".pandape.infojobs.com.br")) return false;
+  const prefix = item.certificate ? "Cert" : "Std";
+  const suffix = item.certificate ? "Certification" : "Study";
+  const nameId = prefix + (item.certificate ? "Name" : "Study");
+  const add = document.getElementById("lnkInclude" + suffix);
+  const edit = document.getElementById(nameId);
+  const panel = (add ?? edit)?.closest("li");
+  if (
+    !panel ||
+    normalizeText(panel.innerText).includes(normalizeText(item.course))
+  )
+    return false;
+  if (!edit || !isVisible(edit)) {
+    if (
+      !add ||
+      !isVisible(add) ||
+      (add instanceof HTMLButtonElement && add.type === "submit")
+    )
+      return false;
+    add.click();
+    await pause();
+  }
+  const put = (id: string, value?: string) => {
+    const field = document.getElementById(id);
+    if (
+      !value ||
+      !(
+        field instanceof HTMLInputElement ||
+        field instanceof HTMLTextAreaElement
+      ) ||
+      !isVisible(field) ||
+      field.disabled ||
+      field.readOnly
+    )
+      return;
+    setNativeValue(field, value);
+  };
+  put(nameId, item.course);
+  put(item.certificate ? "CertInstitution" : "StdCenter", item.institution);
+  if (item.certificate) {
+    put("CertDescription", item.description);
+    const year = document.getElementById("CertEndDate");
+    if (year instanceof HTMLSelectElement && item.end) {
+      const option = [...year.options].find(
+        (o) => o.label.trim() === item.end?.slice(0, 4),
+      );
+      if (option) {
+        year.value = option.value;
+        year.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+  } else {
+    const label = [...panel.querySelectorAll("label")].find(
+      (node) => normalizeText(node.textContent ?? "") === "cursando",
+    );
+    if (label && isVisible(label)) label.click();
+    put("StdBeginDate", item.start?.replace(/^(\d{4})-(\d{2})$/, "01/$2/$1"));
+    put("StdEndDate", item.end?.replace(/^(\d{4})-(\d{2})$/, "31/$2/$1"));
+    const level = selectionFields().find(
+      (field) =>
+        panel.contains(field.root) && field.root.id.startsWith("IdStudy1_"),
+    );
+    if (level)
+      await writeSelection(
+        level,
+        ["Ensino Superior"],
+        { "pt-BR": {}, en: {} },
+        true,
+      );
+  }
+  if (!item.certificate) {
+    for (const [prefix, value] of [
+      ["IdLocation2_", item.region],
+      ["IdLocation3_", item.city],
+    ] as const) {
+      if (!value) continue;
+      const field = selectionFields().find(
+        (entry) =>
+          panel.contains(entry.root) && entry.root.id.startsWith(prefix),
+      );
+      if (!field) break;
+      for (let attempt = 0; attempt < 22; attempt++) {
+        const result = await writeSelection(
+          field,
+          [value],
+          { "pt-BR": {}, en: {} },
+          true,
+        );
+        if (result.status === "filled" || result.status === "preserved") break;
+        await pause();
+      }
+    }
+  }
+  const save = document.getElementById("btnInclude" + suffix);
+  if (
+    !save ||
+    !panel.contains(save) ||
+    !isVisible(save) ||
+    (save instanceof HTMLButtonElement && save.type === "submit")
+  )
+    return false;
+  save.click();
+  await pause();
+  return !isVisible(document.getElementById(nameId) ?? save);
 }
