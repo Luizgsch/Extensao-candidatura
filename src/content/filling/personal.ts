@@ -145,7 +145,11 @@ export async function fillPersonalFields(
     } else if (custom?.mapped && !custom.ruleId) {
       item.status = "review";
       item.reason = custom.reason;
-    } else if (match.ambiguous && !custom?.mapped) {
+    } else if (
+      match.ambiguous &&
+      !custom?.mapped &&
+      !custom?.ruleId?.startsWith("application-")
+    ) {
       item.status = "review";
       item.reason = "Identificações conflitantes. Revise manualmente.";
       highlight(control, "review");

@@ -234,6 +234,20 @@ export async function actOnActiveTab(
       )
         break;
     }
+    const english = state.candidate.englishLevel;
+    if (
+      result.ok &&
+      vacancy.pandape &&
+      english?.type === "text" &&
+      english.value["pt-BR"]
+    )
+      await send({
+        type: "ADD_PANDAPE_ENGLISH",
+        level: english.value["pt-BR"],
+      });
+    const skills = state.candidate.skills;
+    if (result.ok && vacancy.pandape && skills?.type === "multiple-choice")
+      await send({ type: "ADD_PANDAPE_SKILLS", skills: skills.value });
     return result;
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("Dados inválidos"))

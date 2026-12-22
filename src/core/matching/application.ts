@@ -7,6 +7,8 @@ import type { RuleField, RuleResolution } from "./rules";
 import type { AnswerValue, AppState } from "../../shared/types";
 
 const fields: Record<string, string> = {
+  "primeiro nome|given name": "firstName",
+  "sobrenome|surname": "lastName",
   "nome para cracha|nome de exibicao|display name": "fullName",
   "data de nascimento|data nascimento|date of birth|birth date": "birthDate",
   "idade|age": "age",
@@ -35,7 +37,7 @@ const fields: Record<string, string> = {
   "identidade de genero|genero|gender identity|gender": "gender",
   "cisgenero ou transgenero|cisgenero|transgenero": "genderModality",
   "pronomes|pronouns": "pronouns",
-  "raca|cor|raca cor|etnia|race|ethnicity": "race",
+  "raca|cor|cor ou raca|raca cor|etnia|race|ethnicity": "race",
   "orientacao sexual|sexual orientation": "orientation",
   "pessoa com deficiencia|pcd|possui deficiencia|disability": "disability",
   "telefone whatsapp|numero de whatsapp|whatsapp": "phone",
@@ -398,6 +400,25 @@ export function resolveApplication(
     field.controlType,
   );
   let values = selectionValues(answer, field.language);
+  if (
+    key === "gender" &&
+    values?.some((value) => normalizeText(value) === "homem cisgenero") &&
+    field.options?.some(
+      (option) => normalizeText(option.label) === "cisgenero",
+    ) &&
+    !field.options.some(
+      (option) => normalizeText(option.label) === "homem cisgenero",
+    )
+  )
+    values = ["Cisgênero"];
+  if (
+    key === "race" &&
+    values?.some((value) => normalizeText(value) === "preto") &&
+    field.options?.some((option) => normalizeText(option.label) === "preta") &&
+    !field.options.some((option) => normalizeText(option.label) === "preto")
+  )
+    values = ["Preta"];
+
   if (answer.type === "number" && ["birthDay", "birthMonth"].includes(key)) {
     const monthName =
       key === "birthMonth"

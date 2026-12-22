@@ -1,3 +1,6 @@
+import { writeSelection } from "../controls/selection-write";
+import { selectionFields } from "../controls/selection-fields";
+import type { AppState } from "../../shared/types";
 import { normalizeText } from "../../core/normalization";
 import { isVisible } from "../controls/visibility";
 import { setNativeValue } from "../controls/native";
@@ -105,4 +108,92 @@ export async function includePandapeExperience() {
     await pause();
   }
   return false;
+}
+
+export async function addPandapeEnglish(level: string) {
+  if (!location.hostname.endsWith(".pandape.infojobs.com.br")) return false;
+  const add = document.getElementById("lnkIncludeLanguage");
+  if (!add) return false;
+  const panel = add.closest("li");
+  if (!panel || /ingles intermediario/.test(normalizeText(panel.innerText)))
+    return false;
+  if (
+    !isVisible(document.getElementById("Language") ?? add) ||
+    !document.getElementById("Language")
+  ) {
+    if (
+      !isVisible(add) ||
+      (add instanceof HTMLButtonElement && add.type === "submit")
+    )
+      return false;
+    add.click();
+    await pause();
+  }
+  const fields = selectionFields();
+  const language = fields.find((field) => field.root.id === "Language");
+  const proficiency = fields.find((field) => field.root.id === "LanguageLevel");
+  if (!language || !proficiency) return false;
+  const synonyms: AppState["synonyms"] = { "pt-BR": {}, en: {} };
+  for (const [field, value] of [
+    [language, "Inglês"],
+    [proficiency, level],
+  ] as const) {
+    const result = await writeSelection(field, [value], synonyms, true);
+    if (result.status !== "filled") return false;
+  }
+  const save = document.getElementById("btnIncludeLanguage");
+  if (
+    !save ||
+    !isVisible(save) ||
+    (save instanceof HTMLButtonElement && save.type === "submit")
+  )
+    return false;
+  save.click();
+  await pause();
+  return !isVisible(language.root);
+}
+
+export async function addPandapeSkills(skills: string[]) {
+  if (!location.hostname.endsWith(".pandape.infojobs.com.br")) return;
+  const input = document.getElementById("SearchSkills");
+  if (
+    !(input instanceof HTMLInputElement) ||
+    input.value.trim() ||
+    !isVisible(input)
+  )
+    return;
+  const panel = input.closest("li");
+  const group = panel;
+  if (!panel || !group) return;
+  const button = [
+    ...group.querySelectorAll<HTMLElement>(
+      'button,[role="button"],a,input[type=button],span',
+    ),
+  ].find(
+    (node) =>
+      normalizeText(
+        node instanceof HTMLInputElement
+          ? node.value
+          : (node.textContent ?? ""),
+      ) === "incluir" && isVisible(node),
+  );
+  if (
+    !button ||
+    (button instanceof HTMLButtonElement && button.type === "submit") ||
+    (button instanceof HTMLAnchorElement &&
+      !["#", "javascript:void(0);"].includes(button.getAttribute("href") ?? ""))
+  )
+    return;
+  for (const skill of skills.slice(0, 30)) {
+    if (input.maxLength >= 0 && skill.length > input.maxLength) continue;
+    if (normalizeText(panel.innerText).includes(normalizeText(skill))) continue;
+    setNativeValue(input, skill);
+    await pause();
+    button.click();
+    await pause();
+    if (input.value.trim()) {
+      setNativeValue(input, "");
+      break;
+    }
+  }
 }

@@ -1,3 +1,4 @@
+import { addPandapeEnglish, addPandapeSkills } from "./context/pandape";
 import { preparePandape, includePandapeExperience } from "./context/pandape";
 import { vacancyContext } from "./context/vacancy";
 import { startTeaching } from "./teaching/picker";
@@ -78,6 +79,42 @@ if (!window.__candidaturasBridgeInstalled) {
                     "current" in message && message.current === true,
                   );
             sendResponse(result === true);
+          })
+          .catch(() => {
+            sendResponse(false);
+          });
+        return true;
+      }
+      if (
+        message.type === "ADD_PANDAPE_ENGLISH" &&
+        "level" in message &&
+        typeof message.level === "string"
+      ) {
+        const level = message.level;
+        queue = queue
+          .then(async () => {
+            sendResponse(await addPandapeEnglish(level));
+          })
+          .catch(() => {
+            sendResponse(false);
+          });
+        return true;
+      }
+      if (
+        message.type === "ADD_PANDAPE_SKILLS" &&
+        "skills" in message &&
+        Array.isArray(message.skills)
+      ) {
+        const skills = message.skills.filter(
+          (skill): skill is string =>
+            typeof skill === "string" &&
+            skill.length > 0 &&
+            skill.length <= 250,
+        );
+        queue = queue
+          .then(async () => {
+            await addPandapeSkills(skills);
+            sendResponse(true);
           })
           .catch(() => {
             sendResponse(false);
